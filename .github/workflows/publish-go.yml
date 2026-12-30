@@ -25,6 +25,9 @@ permissions:
 
 jobs:
   publish:
+    # The module path is github.com/koala73/worldmonitor/sdk/go. A fork must
+    # not warm or advertise that upstream module as if it owned it.
+    if: github.repository == 'koala73/worldmonitor'
     runs-on: ubuntu-latest
     defaults:
       run:

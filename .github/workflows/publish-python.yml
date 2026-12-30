@@ -30,6 +30,9 @@ permissions:
 
 jobs:
   publish:
+    # The PyPI project belongs to the upstream package. A fork must not attempt
+    # to publish it.
+    if: github.repository == 'koala73/worldmonitor'
     runs-on: ubuntu-latest
     defaults:
       run:

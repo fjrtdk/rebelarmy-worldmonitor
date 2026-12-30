@@ -1,6 +1,6 @@
 name: Publish self-hosted Docker images
 
-# docker-publish.yml publishes ghcr.io/koala73/worldmonitor from
+# docker-publish.yml publishes ghcr.io/<repository_owner>/worldmonitor from
 # docker/Dockerfile — a frontend-only nginx image pointed at the hosted
 # api.worldmonitor.app backend. It is not the image docker-compose.yml's
 # self-hosting stack builds.
@@ -152,7 +152,7 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
-          images: ghcr.io/koala73/${{ matrix.image }}
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           # `latest=auto` would append `latest` to any semver tag, a pre-release
           # included; turning it off leaves the `latest` rule below as the one
           # place it is decided.
@@ -166,6 +166,14 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-
+
+      # Fail closed before the expensive multi-arch build if metadata resolved
+      # a namespace this repository does not own. A later upstream sync that
+      # re-hardcodes koala73 still cannot push from a fork.
+      - name: Refuse to publish into a foreign GHCR namespace
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: bash scripts/refuse-foreign-ghcr-publish.sh
 
       # The docker exporter does not support attestations, hence provenance and
       # sbom off here; the published build below sets both.
@@ -267,7 +275,7 @@ jobs:
           TITLE: 'Self-hosted Docker rebuild of main failed'
         run: |
           set -euo pipefail
-          body="The ${GITHUB_EVENT_NAME}-triggered rebuild of the self-hosted images (ghcr.io/koala73/worldmonitor-selfhosted, -ais-relay, -redis-rest, -seeders) failed, so the \`main\` tag may lag the compose file on \`main\`.
+          body="The ${GITHUB_EVENT_NAME}-triggered rebuild of the self-hosted images for ${GH_REPO} failed, so the \`main\` tag may lag the compose file on \`main\`.
 
           Run: ${RUN_URL}
           Commit: ${GITHUB_SHA}
