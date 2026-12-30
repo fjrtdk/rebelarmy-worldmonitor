@@ -30,6 +30,9 @@ permissions:
 
 jobs:
   publish:
+    # The npm package belongs to the upstream project. A fork must not attempt
+    # to publish it, even if a cli-v* tag is pushed here.
+    if: github.repository == 'koala73/worldmonitor'
     runs-on: ubuntu-latest
     defaults:
       run:

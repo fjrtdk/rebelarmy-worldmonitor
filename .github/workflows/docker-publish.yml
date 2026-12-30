@@ -1,6 +1,8 @@
 name: Publish Docker image
 
-# Publishes ghcr.io/koala73/worldmonitor.
+# Publishes ghcr.io/<repository_owner>/worldmonitor. The owner is derived at
+# runtime so a fork publishes into its own GHCR namespace and never into
+# koala73.
 #
 # Two kinds of run. A release tag (a release a person publishes, or the dispatch
 # build-desktop.yml sends for the one it publishes itself) cuts the version tags
@@ -162,7 +164,7 @@ jobs:
           # created/revision pair has to be readable there too.
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
-          images: ghcr.io/koala73/worldmonitor
+          images: ghcr.io/${{ github.repository_owner }}/worldmonitor
           # `latest=auto` is the default, and it appends `latest` on its own
           # whenever a semver tag resolves. That would put `latest` on any tag
           # ref, a pre-release included. Turning it off makes the `type=raw`
@@ -180,6 +182,14 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
             type=sha,prefix=sha-
+
+      # Fail closed before the expensive multi-arch build if metadata resolved
+      # a namespace this repository does not own. A later upstream sync that
+      # re-hardcodes koala73 still cannot push from a fork.
+      - name: Refuse to publish into a foreign GHCR namespace
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: bash scripts/refuse-foreign-ghcr-publish.sh
 
       # Build one platform into the local daemon first so the next step can
       # actually run it. Attestations are not supported by the docker exporter,
@@ -317,7 +327,7 @@ jobs:
           TITLE: 'Docker rebuild of main failed'
         run: |
           set -euo pipefail
-          body="The ${GITHUB_EVENT_NAME}-triggered rebuild of ghcr.io/koala73/worldmonitor failed, so no \`sha-*\` image was published for this commit and the Dockerfile on \`main\` is unverified until it passes again.
+          body="The ${GITHUB_EVENT_NAME}-triggered rebuild of the GHCR image for ${GH_REPO} failed, so no \`sha-*\` image was published for this commit and the Dockerfile on \`main\` is unverified until it passes again.
 
           Run: ${RUN_URL}
           Commit: ${GITHUB_SHA}
